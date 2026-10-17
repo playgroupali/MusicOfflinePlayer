@@ -6,6 +6,8 @@
     <title>Offline Music Player</title>
     <link rel="manifest" href="manifest.json">
     <link rel="apple-touch-icon" href="icon.png">
+    <!-- Load clean browser metadata parser utility safely to extract embedded album illustrations -->
+    <script src="https://cloudflare.com"></script>
     <style>
         /* AUTOMATIC BASELINE CONFIGURATIONS: Default Light Mode */
         :root {
@@ -41,7 +43,7 @@
             }
         }
 
-        /* MANUAL PALETTE ENGINE CONFIGURATIONS */
+        /* MANUAL PALETTE ENGINE CONFIGURATIONS: Color states map directly across hardware tokens */
         body.theme-red { --bg-body: #FEF2F2; --bg-player: #FFFFFF; --border-player: #FEE2E2; --text-main: #991B1B; --text-muted: #EF4444; --orb-gradient: linear-gradient(135deg, #F87171, #EF4444, #B91C1C); --orb-shadow: rgba(239, 68, 68, 0.25); --slider-bg: #FEE2E2; --slider-thumb: #EF4444; --btn-bg: #EF4444; --btn-text: #FFFFFF; --skip-btn-color: #EF4444; }
         body.theme-orange { --bg-body: #FFF7ED; --bg-player: #FFFFFF; --border-player: #FFEDD5; --text-main: #9A3412; --text-muted: #F97316; --orb-gradient: linear-gradient(135deg, #FB923C, #F97316, #C2410C); --orb-shadow: rgba(249, 115, 22, 0.25); --slider-bg: #FFEDD5; --slider-thumb: #F97316; --btn-bg: #F97316; --btn-text: #FFFFFF; --skip-btn-color: #F97316; }
         body.theme-yellow { --bg-body: #FEFCE8; --bg-player: #FFFFFF; --border-player: #FEF9C3; --text-main: #854D0E; --text-muted: #EAB308; --orb-gradient: linear-gradient(135deg, #FDE047, #EAB308, #A16207); --orb-shadow: rgba(234, 179, 8, 0.25); --slider-bg: #FEF9C3; --slider-thumb: #EAB308; --btn-bg: #EAB308; --btn-text: #FFFFFF; --skip-btn-color: #EAB308; }
@@ -51,63 +53,53 @@
         body.theme-pink { --bg-body: #FDF2F8; --bg-player: #FFFFFF; --border-player: #FCE7F3; --text-main: #9D174D; --text-muted: #EC4899; --orb-gradient: linear-gradient(135deg, #F472B6, #EC4899, #BE185D); --orb-shadow: rgba(236, 72, 153, 0.25); --slider-bg: #FCE7F3; --slider-thumb: #EC4899; --btn-bg: #EC4899; --btn-text: #FFFFFF; --skip-btn-color: #EC4899; }
         body.theme-white { --bg-body: #F4F4F5; --bg-player: #FFFFFF; --border-player: rgba(0,0,0,0.08); --text-main: #000000; --text-muted: #71717A; --orb-gradient: conic-gradient(from 180deg at 50% 50%, #E2E8F0 0deg, #FFFFFF 180deg, #E2E8F0 360deg); --orb-shadow: rgba(0,0,0,0.04); --slider-bg: #D4D4D8; --slider-thumb: #000000; --btn-bg: #000000; --btn-text: #FFFFFF; --skip-btn-color: #000000; }
 
-        /* AUTOMATIC MEDIA QUERY OVERWRITE */
         @media (prefers-color-scheme: dark) {
-            body[class*="theme-"] { --bg-body: #050505 !important; }
+            body, body[class*="theme-"] { --bg-body: #050505 !important; }
             .player-main { background-color: #0b0b0d !important; border-color: #16161a !important; box-shadow: 0 20px 45px rgba(0,0,0,0.5) !important; }
             h2, #track-name, .time-box, .theme-opt, .nav-skip-btn { color: #FFFFFF !important; }
             .slider { background: #1a1a1f !important; }
             .btn { background-color: #FFFFFF !important; color: #050505 !important; }
-            
-            body.theme-white { 
-                --orb-gradient: #ffffff !important;
-                --slider-thumb: #ffffff !important;
-                --skip-btn-color: #ffffff !important;
-            }
+            body.theme-white { --orb-gradient: #ffffff !important; --slider-thumb: #ffffff !important; --skip-btn-color: #ffffff !important; }
         }
 
         body { background-color: var(--bg-body); color: var(--text-main); font-family: system-ui, -apple-system, sans-serif; margin: 0; min-height: 100vh; box-sizing: border-box; display: flex; justify-content: center; align-items: center; padding: 30px 20px; transition: background-color 0.3s ease, color 0.3s ease; }
         .app-container { display: flex; flex-direction: column; width: 100%; max-width: 340px; gap: 25px; align-items: center; }
         .player-main { position: relative; display: flex; flex-direction: column; align-items: center; width: 100%; background-color: var(--bg-player); border: 1px solid var(--border-player); border-radius: 24px; padding: 30px 24px; box-sizing: border-box; box-shadow: 0 15px 35px rgba(0,0,0,0.1); transition: background-color 0.3s ease, border-color 0.3s ease; }
         .settings-trigger { position: absolute; top: 22px; right: 22px; font-size: 20px; cursor: pointer; opacity: 0.7; -webkit-tap-highlight-color: transparent; z-index: 60; display: block !important; line-height: 1; }
-        .settings-trigger:active { transform: scale(0.9); }
         
         h2 { font-weight: 700; font-size: 24px; letter-spacing: -0.5px; margin: 0 0 6px 0; }
         #track-name { color: var(--text-muted); font-size: 14px; margin: 0 0 30px 0; padding: 0 5px; text-overflow: ellipsis; overflow: hidden; white-space: nowrap; width: 100%; box-sizing: border-box; text-align: center; }
         
-        /* Middle controls section framework layout housing the play orb and your green arrow slots */
         .controls-deck-row { display: flex; align-items: center; justify-content: space-between; width: 100%; margin-bottom: 25px; padding: 0 10px; box-sizing: border-box; }
         
-        .touch-pad { width: 150px; height: 150px; border-radius: 50%; background: var(--orb-gradient); box-shadow: 0 12px 30px var(--orb-shadow), inset 0 -4px 8px rgba(0,0,0,0.12); display: flex; align-items: center; justify-content: center; font-size: 40px; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform 0.1s ease; }
+        /* Interactive main audio trigger orb center surface */
+        .touch-pad { width: 150px; height: 150px; border-radius: 50%; background: var(--orb-gradient); background-size: cover; background-position: center; box-shadow: 0 12px 30px var(--orb-shadow), inset 0 -4px 8px rgba(0,0,0,0.12); display: flex; align-items: center; justify-content: center; font-size: 40px; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform 0.1s ease; overflow: hidden; }
         .touch-pad:active { transform: scale(0.95); }
 
-        /* NEW: Added premium responsive layout rules for your 10s skip arrow buttons */
-        .nav-skip-btn { font-size: 26px; font-weight: bold; color: var(--skip-btn-color); cursor: pointer; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; transition: transform 0.1s, opacity 0.2s; }
-        .nav-skip-btn:active { transform: scale(0.85); opacity: 0.7; }
+        .nav-skip-btn { font-size: 26px; font-weight: bold; color: var(--skip-btn-color); cursor: pointer; user-select: none; -webkit-tap-highlight-color: transparent; }
+        .nav-skip-btn:active { transform: scale(0.85); }
 
         .seeker-container { width: 100%; display: flex; flex-direction: column; gap: 8px; margin-bottom: 30px; padding: 0 5px; box-sizing: border-box; }
         .time-box { display: flex; justify-content: space-between; font-size: 11px; font-variant-numeric: tabular-nums; color: var(--text-muted); }
-        .slider { -webkit-appearance: none; width: 100%; height: 5px; border-radius: 10px; background: var(--slider-bg) !important; outline: none; cursor: pointer; transition: background 0.3s; }
+        .slider { -webkit-appearance: none; width: 100%; height: 5px; border-radius: 10px; background: var(--slider-bg) !important; outline: none; cursor: pointer; }
         
         .slider::-webkit-slider-thumb {
             -webkit-appearance: none !important; appearance: none !important; 
             width: 16px !important; height: 16px !important; border-radius: 50% !important;
             background: var(--slider-thumb) !important; 
             box-shadow: 0 1px 4px rgba(0,0,0,0.2) !important;
-            transition: background 0.3s ease;
         }
         input[type="file"] { display: none; }
-        .btn { background-color: var(--btn-bg); padding: 14px 20px; border-radius: 30px; border: none; color: var(--btn-text); font-weight: 700; font-size: 15px; cursor: pointer; display: inline-block; width: 100%; box-sizing: border-box; text-align: center; -webkit-tap-highlight-color: transparent; transition: background-color 0.3s ease, color 0.3s ease; }
-        .btn:active { opacity: 0.85; }
+        .btn { background-color: var(--btn-bg); padding: 14px 20px; border-radius: 30px; border: none; color: var(--btn-text); font-weight: 700; font-size: 15px; cursor: pointer; display: inline-block; width: 100%; box-sizing: border-box; text-align: center; -webkit-tap-highlight-color: transparent; }
 
+        /* Wide 4x2 Color Selection Panel Drawer Layout Rectangle */
         .theme-panel { 
             position: absolute; top: 55px; right: 22px; background: var(--bg-player); 
             border: 1px solid var(--border-player); border-radius: 16px; padding: 12px; 
             display: none; grid-template-columns: repeat(4, 1fr); gap: 10px; 
             box-shadow: 0 10px 30px rgba(0,0,0,0.18); z-index: 50; width: 210px; box-sizing: border-box;
         }
-        .theme-opt { display: flex; align-items: center; justify-content: center; font-size: 22px; width: 38px; height: 38px; border-radius: 10px; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform 0.1s ease; }
-        .theme-opt:active { transform: scale(0.9); background-color: rgba(0,0,0,0.06); }
+        .theme-opt { display: flex; align-items: center; justify-content: center; font-size: 22px; width: 38px; height: 38px; border-radius: 10px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
         .theme-opt.reset-opt { grid-column: span 4; width: 100%; height: 32px; font-size: 12px; font-weight: 700; color: var(--text-muted); border: 1px dashed var(--border-player); margin-top: 4px; border-radius: 8px; }
     </style>
 </head>
@@ -118,12 +110,12 @@
             <div class="settings-trigger" id="gearBtn" onclick="toggleThemeDropdownPanel()">⚙️</div>
             
             <div class="theme-panel" id="themeDropdownMenu">
-                <div class="theme-opt" title="Red" onclick="swapPlayerThemeProfile('RED')">🔴</div>
-                <div class="theme-opt" title="Orange" onclick="swapPlayerThemeProfile('ORANGE')">🟠</div>
-                <div class="theme-opt" title="Yellow" onclick="swapPlayerThemeProfile('YELLOW')">🟡</div>
-                <div class="theme-opt" title="Green" onclick="swapPlayerThemeProfile('GREEN')">🟢</div>
-                <div class="theme-opt" title="Blue" onclick="swapPlayerThemeProfile('BLUE')">🔵</div>
-                <div class="theme-opt" title="Purple" onclick="swapPlayerThemeProfile('PURPLE')">🟣</div>
+                <div class="theme-opt" onclick="swapPlayerThemeProfile('RED')">🔴</div>
+                <div class="theme-opt" onclick="swapPlayerThemeProfile('ORANGE')">🟠</div>
+                <div class="theme-opt" onclick="swapPlayerThemeProfile('YELLOW')">🟡</div>
+                <div class="theme-opt" onclick="swapPlayerThemeProfile('GREEN')">🟢</div>
+                <div class="theme-opt" onclick="swapPlayerThemeProfile('BLUE')">🔵</div>
+                <div class="theme-opt" onclick="swapPlayerThemeProfile('PURPLE')">🟣</div>
                 <div class="theme-opt" onclick="swapPlayerThemeProfile('PINK')">🩷</div>
                 <div class="theme-opt" onclick="swapPlayerThemeProfile('WHITE')">⚪️</div>
                 <div class="theme-opt reset-opt" onclick="swapPlayerThemeProfile('AUTO')">🔄 Reset to Auto Mode</div>
@@ -131,9 +123,9 @@
 
             <h2>Offline Player</h2>
             <p id="track-name">No track loaded</p>
-            <!-- UPDATED ROW DECK: Placed the skip buttons directly on your green marked locations -->
             <div class="controls-deck-row">
                 <div class="nav-skip-btn" onclick="skipAudioTrackInterval(-10)">⏪</div>
+                <!-- Inner Orb Canvas Container matches album illustration artwork profiles safely [INDEX] -->
                 <div class="touch-pad" id="playBtn">▶️</div>
                 <div class="nav-skip-btn" onclick="skipAudioTrackInterval(10)">⏩</div>
             </div>
@@ -150,7 +142,7 @@
         </div>
     </div>
 
-    <audio id="audioPlayer"></audio>
+    <audio id="audioPlayer" crossorigin="anonymous"></audio>
 
     <script>
         const audio = document.getElementById('audioPlayer');
@@ -162,49 +154,83 @@
         const durationTimeDisplay = document.getElementById('durationTime');
         const themeMenu = document.getElementById('themeDropdownMenu');
 
+        let activeHardwareHexColor = "#3B82F6"; // Default auto mode vector register [INDEX]
+
         function toggleThemeDropdownPanel() {
-            if (themeMenu.style.display === 'grid') {
-                themeMenu.style.display = 'none';
-            } else {
-                themeMenu.style.display = 'grid';
-            }
+            themeMenu.style.display = themeMenu.style.display === 'grid' ? 'none' : 'grid';
         }
 
         function swapPlayerThemeProfile(mode) {
             themeMenu.style.display = 'none';
             document.body.className = ""; 
             
+            const colorMap = { 'RED': '#EF4444', 'ORANGE': '#F97316', 'YELLOW': '#EAB308', 'GREEN': '#22C55E', 'BLUE': '#3B82F6', 'PURPLE': '#A855F7', 'PINK': '#EC4899', 'WHITE': '#000000' };
+            activeHardwareHexColor = colorMap[mode] || "#3B82F6";
+
             if (mode !== 'AUTO') {
                 document.body.classList.add(`theme-${mode.toLowerCase()}`);
                 localStorage.setItem('playlist_manual_palette_cache', mode);
             } else {
                 localStorage.setItem('playlist_manual_palette_cache', 'AUTO');
+                activeHardwareHexColor = window.matchMedia('(prefers-color-scheme: dark)').matches ? "#4364F7" : "#3B82F6";
             }
+            updateBackgroundIslandSystemSession();
         }
 
         fileInput.addEventListener('change', (e) => {
             const files = e.target.files;
             if (files && files.length > 0) {
-                const file = files[0];
-                trackName.innerText = file.name ? file.name : "Local Track File";
+                const file = files;
+                trackName.innerText = file.name ? file.name.replace(/\.[^/.]+\$ /, "") : "Local Track File";
+                
                 audio.src = URL.createObjectURL(file);
                 audio.play();
-                playBtn.innerText = "⏸️";
+                playBtn.innerText = ""; // Clear text node to show cover image asset background grid cleanly
+                playBtn.style.backgroundImage = "none";
+
+                // MEMORY PARSER ENGINE: Extracts embedded data tags straight from track hardware blocks safely [INDEX]
+                jsmediatags.read(file, {
+                    onSuccess: function(tag) {
+                        const tags = tag.tags;
+                        if (tags.picture) {
+                            const base64String = tags.picture.data.reduce((data, byte) => data + String.fromCharCode(byte), '');
+                            const imageUrl = `data:${tags.picture.format};base64,${btoa(base64String)}`;
+                            
+                            // Map artwork to the card center play orb circle [INDEX]
+                            playBtn.style.backgroundImage = `url('${imageUrl}')`;
+                            updateBackgroundIslandSystemSession(imageUrl);
+                        } else {
+                            updateBackgroundIslandSystemSession();
+                        }
+                    },
+                    onError: function(error) {
+                        updateBackgroundIslandSystemSession();
+                    }
+                });
             }
         });
 
+        // FIXED CHANNELS ENGINE: Syncs wave tinting registers directly into background mobile system layers [INDEX]
+        function updateBackgroundIslandSystemSession(artworkUrl = "") {
+            if ('mediaSession' in navigator && audio.src) {
+                navigator.mediaSession.metadata = new MediaMetadata({
+                    title: trackName.innerText,
+                    artist: 'Offline Audio Vault',
+                    album: 'Custom Playlist Box',
+                    artwork: artworkUrl ? [{ src: artworkUrl, sizes: '512x512', type: 'image/png' }] : []
+                });
+            }
+        }
+
         playBtn.addEventListener('click', () => {
             if (!audio.src) return; 
-            if (audio.paused) { audio.play(); playBtn.innerText = "⏸️"; } 
-            else { audio.pause(); playBtn.innerText = "▶️"; }
+            if (audio.paused) { audio.play(); if(!playBtn.style.backgroundImage || playBtn.style.backgroundImage === "none") playBtn.innerText = ""; } 
+            else { audio.pause(); if(!playBtn.style.backgroundImage || playBtn.style.backgroundImage === "none") playBtn.innerText = "▶️"; }
         });
 
-        // NEW: Controls skipping backwards or forwards by exactly 10 seconds [INDEX]
         function skipAudioTrackInterval(seconds) {
             if (!audio.src || isNaN(audio.duration)) return;
-            let newTime = audio.currentTime + seconds;
-            // Boundaries clamping check security
-            audio.currentTime = Math.min(Math.max(newTime, 0), audio.duration);
+            audio.currentTime = Math.min(Math.max(audio.currentTime + seconds, 0), audio.duration);
         }
 
         audio.addEventListener('timeupdate', () => {
