@@ -1,13 +1,13 @@
 {
   "name": "Offline Music Player",
   "short_name": "Offline Music",
-  "start_url": "index.html",
+  "start_url": "./index.html",
   "display": "standalone",
-  "background_color": "#050505",
-  "theme_color": "#050505",
+  "background_color": "#000000",
+  "theme_color": "#007aff",
   "icons": [
     {
-      "src": "icon.png",
+      "src": "https://flaticon.com",
       "sizes": "512x512",
       "type": "image/png"
     }
