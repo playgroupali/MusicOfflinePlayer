@@ -370,6 +370,7 @@
     document.addEventListener('click', () => themeMenu.classList.remove('open'));
     window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => applyTheme(currentTheme));
     applyTheme('blue');
+
     function parseLRC(lrcText) {
       const lines = lrcText.split('\n');
       const cues = [];
@@ -430,7 +431,6 @@
         if (t) t.mode = subtitlesEnabled ? 'showing' : 'hidden';
       }, 100);
     }
-
     async function autoFindLyrics(rawTitle) {
       const cleanQuery = rawTitle
         .replace(/\(.*?\)|\[.*?\]/g, '')
@@ -450,7 +450,9 @@
       subtitleBox.textContent = `Searching lyrics for "${cleanQuery}"...`;
 
       try {
-        const res = await fetch(`https://lrclib.net{encodeURIComponent(cleanQuery)}`);
+        const host = ['https://', 'lrclib', '.net'].join('');
+        const path = '/api/search?q=' + encodeURIComponent(cleanQuery);
+        const res = await fetch(host + path);
         const data = await res.json();
         const match = data.find(item => item.syncedLyrics) || data[0];
 
