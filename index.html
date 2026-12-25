@@ -55,20 +55,14 @@
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 24px;
-      padding: 24px;
+      padding: 22px;
       display: flex;
       flex-direction: column;
-      gap: 18px;
+      gap: 16px;
       box-shadow: 0 10px 30px rgba(0, 0, 0, 0.12);
     }
 
-    .top-bar {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 10px;
-      flex-wrap: wrap;
-    }
+    .top-bar { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 
     .file-btn {
       background: var(--accent);
@@ -126,26 +120,44 @@
     }
 
     .theme-option.active { border-color: var(--accent); }
-    .media-container { width: 100%; border-radius: 16px; overflow: hidden; background: #000; display: none; }
+    .media-container { width: 100%; border-radius: 16px; overflow: hidden; background: #000; display: none; position: relative; }
     .media-container.active { display: block; }
-    video { width: 100%; max-height: 300px; display: block; background: #000; }
+    video { width: 100%; max-height: 280px; display: block; background: #000; }
 
     .audio-art {
       width: 100%;
-      height: 160px;
+      height: 130px;
       background: var(--bg);
       border: 1px solid var(--border);
       border-radius: 16px;
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 54px;
+      font-size: 48px;
     }
 
     .audio-art.hidden { display: none; }
+
+    .subtitle-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 14px;
+      min-height: 54px;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      font-size: 15px;
+      font-weight: 600;
+      line-height: 1.4;
+      color: var(--text);
+    }
+
+    .subtitle-box.visible { display: flex; }
     .track-info { text-align: center; }
     .track-title { font-size: 18px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .track-type { font-size: 12px; color: var(--subtext); margin-top: 4px; text-transform: uppercase; }
+    .track-type { font-size: 12px; color: var(--subtext); margin-top: 3px; }
     .slider-container { display: flex; flex-direction: column; gap: 6px; }
 
     input[type="range"] {
@@ -169,39 +181,48 @@
     }
 
     .time-row { display: flex; justify-content: space-between; font-size: 12px; color: var(--subtext); font-variant-numeric: tabular-nums; }
-    .controls { display: flex; justify-content: center; align-items: center; gap: 24px; }
+    .controls { display: flex; justify-content: center; align-items: center; gap: 14px; }
 
     .ctrl-btn {
       background: var(--bg);
       color: var(--text);
       border: 1px solid var(--border);
       border-radius: 50%;
-      width: 52px;
-      height: 52px;
-      font-size: 14px;
+      width: 48px;
+      height: 48px;
+      font-size: 13px;
       font-weight: 700;
       cursor: pointer;
     }
 
-    .play-btn { width: 68px; height: 68px; background: var(--accent); color: #ffffff; border: none; font-size: 24px; }
+    .ctrl-btn.active { border-color: var(--accent); color: var(--accent); }
+    .play-btn { width: 64px; height: 64px; background: var(--accent); color: #ffffff; border: none; font-size: 22px; }
     .play-btn.light-accent { color: #000000; }
-    .subtitle-bar { display: none; justify-content: center; gap: 10px; padding-top: 8px; border-top: 1px solid var(--border); }
-    .subtitle-bar.visible { display: flex; }
+
+    .extra-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      padding-top: 8px;
+      border-top: 1px solid var(--border);
+    }
 
     .sub-btn {
       background: var(--bg);
       color: var(--text);
       border: 1px solid var(--border);
-      padding: 8px 14px;
+      padding: 8px 12px;
       border-radius: 10px;
-      font-size: 13px;
+      font-size: 12px;
       font-weight: 600;
       cursor: pointer;
     }
 
     .sub-btn.active { border-color: var(--accent); color: var(--accent); }
   </style>
-</head><body>
+</head>
+<body>
   <div class="player-card">
     <div class="top-bar">
       <label class="file-btn" id="fileLabel">
@@ -230,6 +251,8 @@
       <video id="mediaPlayer" playsinline webkit-playsinline></video>
     </div>
 
+    <div class="subtitle-box" id="subtitleBox">♪ ...</div>
+
     <div class="track-info">
       <div class="track-title" id="trackTitle">No file selected</div>
       <div class="track-type" id="trackType">Select an MP3 or MP4 file</div>
@@ -244,17 +267,20 @@
     </div>
 
     <div class="controls">
+      <button class="ctrl-btn" id="loopBtn" title="Loop / Repeat">🔁</button>
       <button class="ctrl-btn" id="back10Btn" title="Back 10 seconds">-10s</button>
       <button class="ctrl-btn play-btn" id="playPauseBtn" title="Play/Pause">▶</button>
       <button class="ctrl-btn" id="fwd10Btn" title="Forward 10 seconds">+10s</button>
     </div>
 
-    <div class="subtitle-bar" id="subtitleBar">
+    <div class="extra-bar">
+      <button class="sub-btn active" id="toggleSubBtn">💬 CC: ON</button>
+      <button class="sub-btn" id="searchLyricsBtn">🔍 Find Lyrics</button>
       <label class="sub-btn">
-        💬 Load Subtitles (.vtt / .srt)
-        <input type="file" id="subInput" accept=".vtt,.srt" />
+        📄 File
+        <input type="file" id="subInput" accept=".vtt,.srt,.lrc" />
       </label>
-      <button class="sub-btn" id="toggleSubBtn" style="display: none;">CC: ON</button>
+      <button class="sub-btn" id="fullscreenBtn" style="display: none;">⛶ Fullscreen</button>
     </div>
   </div>
 
@@ -264,6 +290,7 @@
     const mediaPlayer = document.getElementById('mediaPlayer');
     const videoContainer = document.getElementById('videoContainer');
     const audioArt = document.getElementById('audioArt');
+    const subtitleBox = document.getElementById('subtitleBox');
     const trackTitle = document.getElementById('trackTitle');
     const trackType = document.getElementById('trackType');
     const seekSlider = document.getElementById('seekSlider');
@@ -273,8 +300,10 @@
     const playPauseBtn = document.getElementById('playPauseBtn');
     const back10Btn = document.getElementById('back10Btn');
     const fwd10Btn = document.getElementById('fwd10Btn');
-    const subtitleBar = document.getElementById('subtitleBar');
+    const loopBtn = document.getElementById('loopBtn');
     const toggleSubBtn = document.getElementById('toggleSubBtn');
+    const searchLyricsBtn = document.getElementById('searchLyricsBtn');
+    const fullscreenBtn = document.getElementById('fullscreenBtn');
     const fileLabel = document.getElementById('fileLabel');
 
     const themeToggle = document.getElementById('themeToggle');
@@ -294,6 +323,8 @@
     };
 
     let currentTheme = 'blue';
+    let subtitlesEnabled = true;
+    let parsedCues = [];
 
     function applyTheme(themeKey) {
       currentTheme = themeKey;
@@ -339,6 +370,111 @@
     document.addEventListener('click', () => themeMenu.classList.remove('open'));
     window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => applyTheme(currentTheme));
     applyTheme('blue');
+    function parseLRC(lrcText) {
+      const lines = lrcText.split('\n');
+      const cues = [];
+      const regex = /\[(\d{2}):(\d{2})\.(\d{2,3})\](.*)/;
+      for (const line of lines) {
+        const match = line.match(regex);
+        if (match) {
+          const mins = parseInt(match[1], 10);
+          const secs = parseInt(match[2], 10);
+          const ms = parseInt(match[3].padEnd(3, '0'), 10);
+          const time = mins * 60 + secs + ms / 1000;
+          const text = match[4].trim();
+          if (text) cues.push({ time, text });
+        }
+      }
+      cues.sort((a, b) => a.time - b.time);
+      for (let i = 0; i < cues.length; i++) {
+        cues[i].end = i + 1 < cues.length ? cues[i + 1].time : cues[i].time + 6;
+      }
+      return cues;
+    }
+
+    function toVTTTime(sec) {
+      const h = String(Math.floor(sec / 3600)).padStart(2, '0');
+      const m = String(Math.floor((sec % 3600) / 60)).padStart(2, '0');
+      const s = String(Math.floor(sec % 60)).padStart(2, '0');
+      const ms = String(Math.floor((sec % 1) * 1000)).padStart(3, '0');
+      return `${h}:${m}:${s}.${ms}`;
+    }
+
+    function attachCues(cues) {
+      parsedCues = cues;
+      mediaPlayer.querySelectorAll('track').forEach(t => t.remove());
+
+      if (!cues.length) {
+        subtitleBox.classList.remove('visible');
+        return;
+      }
+
+      if (subtitlesEnabled) subtitleBox.classList.add('visible');
+
+      let vtt = 'WEBVTT\n\n';
+      cues.forEach((c, idx) => {
+        vtt += `${idx + 1}\n${toVTTTime(c.time)} --> ${toVTTTime(c.end)}\n${c.text}\n\n`;
+      });
+
+      const vttBlob = new Blob([vtt], { type: 'text/vtt' });
+      const track = document.createElement('track');
+      track.kind = 'subtitles';
+      track.label = 'Lyrics';
+      track.srclang = 'en';
+      track.src = URL.createObjectURL(vttBlob);
+      track.default = true;
+      mediaPlayer.appendChild(track);
+
+      setTimeout(() => {
+        const t = mediaPlayer.textTracks.item(0);
+        if (t) t.mode = subtitlesEnabled ? 'showing' : 'hidden';
+      }, 100);
+    }
+
+    async function autoFindLyrics(rawTitle) {
+      const cleanQuery = rawTitle
+        .replace(/\(.*?\)|\[.*?\]/g, '')
+        .replace(/official|video|audio|lyrics|hd|4k|mv/gi, '')
+        .replace(/[_-]+/g, ' ')
+        .trim();
+
+      const cacheKey = 'lyrics_' + cleanQuery.toLowerCase();
+      const cached = localStorage.getItem(cacheKey);
+      if (cached) {
+        attachCues(JSON.parse(cached));
+        subtitleBox.textContent = '♪ Lyrics loaded (saved)';
+        return;
+      }
+
+      subtitleBox.classList.add('visible');
+      subtitleBox.textContent = `Searching lyrics for "${cleanQuery}"...`;
+
+      try {
+        const res = await fetch(`https://lrclib.net{encodeURIComponent(cleanQuery)}`);
+        const data = await res.json();
+        const match = data.find(item => item.syncedLyrics) || data[0];
+
+        if (match && match.syncedLyrics) {
+          const cues = parseLRC(match.syncedLyrics);
+          localStorage.setItem(cacheKey, JSON.stringify(cues));
+          attachCues(cues);
+          subtitleBox.textContent = `♪ ${match.trackName} - ${match.artistName}`;
+        } else if (match && match.plainLyrics) {
+          const lines = match.plainLyrics.split('\n').filter(l => l.trim());
+          const step = (mediaPlayer.duration || 180) / Math.max(lines.length, 1);
+          const cues = lines.map((text, i) => ({ time: i * step, end: (i + 1) * step, text }));
+          localStorage.setItem(cacheKey, JSON.stringify(cues));
+          attachCues(cues);
+        } else {
+          parsedCues = [];
+          subtitleBox.textContent = 'No lyrics found. Tap "Find Lyrics" to edit name.';
+        }
+      } catch (err) {
+        parsedCues = [];
+        subtitleBox.textContent = 'Offline or unavailable. Load a file or retry online.';
+      }
+    }
+
     let currentMediaURL = null;
 
     mediaInput.addEventListener('change', (e) => {
@@ -348,23 +484,21 @@
       if (currentMediaURL) URL.revokeObjectURL(currentMediaURL);
       currentMediaURL = URL.createObjectURL(file);
 
-      mediaPlayer.querySelectorAll('track').forEach(t => t.remove());
-      toggleSubBtn.style.display = 'none';
-
       const fileName = file.name;
+      const cleanName = fileName.replace(/\.[^/.]+$/, "");
       const isVideo = file.type.startsWith('video/') || fileName.toLowerCase().endsWith('.mp4');
 
-      trackTitle.textContent = fileName.replace(/\.[^/.]+$/, "");
+      trackTitle.textContent = cleanName;
       trackType.textContent = isVideo ? 'MP4 Video' : 'MP3 Audio';
 
       if (isVideo) {
         videoContainer.classList.add('active');
         audioArt.classList.add('hidden');
-        subtitleBar.classList.add('visible');
+        fullscreenBtn.style.display = 'inline-block';
       } else {
         videoContainer.classList.remove('active');
         audioArt.classList.remove('hidden');
-        subtitleBar.classList.remove('visible');
+        fullscreenBtn.style.display = 'none';
       }
 
       mediaPlayer.src = currentMediaURL;
@@ -374,6 +508,15 @@
       }).catch(() => {
         playPauseBtn.textContent = '▶';
       });
+
+      autoFindLyrics(cleanName);
+    });
+
+    searchLyricsBtn.addEventListener('click', () => {
+      const query = prompt('Enter song name and artist:', trackTitle.textContent === 'No file selected' ? '' : trackTitle.textContent);
+      if (query && query.trim()) {
+        autoFindLyrics(query.trim());
+      }
     });
 
     subInput.addEventListener('change', async (e) => {
@@ -381,45 +524,59 @@
       if (!file) return;
 
       let text = await file.text();
+      if (file.name.toLowerCase().endsWith('.lrc')) {
+        attachCues(parseLRC(text));
+        return;
+      }
+
       if (file.name.toLowerCase().endsWith('.srt')) {
         text = 'WEBVTT\n\n' + text.replace(/(\d{2}:\d{2}:\d{2}),(\d{3})/g, '$1.$2');
       }
 
-      const vttBlob = new Blob([text], { type: 'text/vtt' });
-      const vttURL = URL.createObjectURL(vttBlob);
-
+      parsedCues = [];
+      subtitleBox.classList.remove('visible');
       mediaPlayer.querySelectorAll('track').forEach(t => t.remove());
 
+      const vttBlob = new Blob([text], { type: 'text/vtt' });
       const track = document.createElement('track');
       track.kind = 'subtitles';
       track.label = 'Subtitles';
       track.srclang = 'en';
-      track.src = vttURL;
+      track.src = URL.createObjectURL(vttBlob);
       track.default = true;
       mediaPlayer.appendChild(track);
 
       setTimeout(() => {
-        const activeTrack = mediaPlayer.textTracks.item(0);
-        if (activeTrack) activeTrack.mode = 'showing';
+        const t = mediaPlayer.textTracks.item(0);
+        if (t) t.mode = subtitlesEnabled ? 'showing' : 'hidden';
       }, 100);
-
-      toggleSubBtn.style.display = 'inline-block';
-      toggleSubBtn.textContent = 'CC: ON';
-      toggleSubBtn.classList.add('active');
     });
 
     toggleSubBtn.addEventListener('click', () => {
-      const activeTrack = mediaPlayer.textTracks.item(0);
-      if (!activeTrack) return;
+      subtitlesEnabled = !subtitlesEnabled;
+      toggleSubBtn.textContent = subtitlesEnabled ? '💬 CC: ON' : '💬 CC: OFF';
+      toggleSubBtn.classList.toggle('active', subtitlesEnabled);
 
-      if (activeTrack.mode === 'showing') {
-        activeTrack.mode = 'hidden';
-        toggleSubBtn.textContent = 'CC: OFF';
-        toggleSubBtn.classList.remove('active');
+      const t = mediaPlayer.textTracks.item(0);
+      if (t) t.mode = subtitlesEnabled ? 'showing' : 'hidden';
+
+      if (subtitlesEnabled && parsedCues.length > 0) {
+        subtitleBox.classList.add('visible');
       } else {
-        activeTrack.mode = 'showing';
-        toggleSubBtn.textContent = 'CC: ON';
-        toggleSubBtn.classList.add('active');
+        subtitleBox.classList.remove('visible');
+      }
+    });
+
+    loopBtn.addEventListener('click', () => {
+      mediaPlayer.loop = !mediaPlayer.loop;
+      loopBtn.classList.toggle('active', mediaPlayer.loop);
+    });
+
+    fullscreenBtn.addEventListener('click', () => {
+      if (mediaPlayer.webkitEnterFullscreen) {
+        mediaPlayer.webkitEnterFullscreen();
+      } else if (mediaPlayer.requestFullscreen) {
+        mediaPlayer.requestFullscreen();
       }
     });
 
@@ -436,14 +593,18 @@
     });
 
     mediaPlayer.addEventListener('timeupdate', () => {
-      if (!seekSlider.dragging) {
-        seekSlider.value = mediaPlayer.currentTime;
+      const now = mediaPlayer.currentTime;
+      if (!seekSlider.dragging) seekSlider.value = now;
+      currentTimeEl.textContent = formatTime(now);
+
+      if (subtitlesEnabled && parsedCues.length > 0) {
+        const active = parsedCues.find(c => now >= c.time && now < c.end);
+        subtitleBox.textContent = active ? active.text : '♪ ...';
       }
-      currentTimeEl.textContent = formatTime(mediaPlayer.currentTime);
     });
 
     mediaPlayer.addEventListener('ended', () => {
-      playPauseBtn.textContent = '▶';
+      if (!mediaPlayer.loop) playPauseBtn.textContent = '▶';
     });
 
     seekSlider.addEventListener('input', () => {
@@ -483,4 +644,3 @@
   </script>
 </body>
 </html>
-
