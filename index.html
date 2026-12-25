@@ -125,17 +125,20 @@
     video { width: 100%; max-height: 280px; display: block; background: #000; }
 
     .audio-art {
-      width: 100%;
-      height: 130px;
+      width: 150px;
+      height: 150px;
+      margin: 0 auto;
       background: var(--bg);
       border: 1px solid var(--border);
-      border-radius: 16px;
+      border-radius: 20px;
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 48px;
+      font-size: 54px;
+      overflow: hidden;
     }
 
+    .audio-art img { width: 100%; height: 100%; object-fit: cover; display: block; }
     .audio-art.hidden { display: none; }
 
     .subtitle-box {
@@ -157,7 +160,7 @@
     .subtitle-box.visible { display: flex; }
     .track-info { text-align: center; }
     .track-title { font-size: 18px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .track-type { font-size: 12px; color: var(--subtext); margin-top: 3px; }
+    .track-type { font-size: 13px; color: var(--subtext); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .slider-container { display: flex; flex-direction: column; gap: 6px; }
 
     input[type="range"] {
@@ -370,279 +373,102 @@
     document.addEventListener('click', () => themeMenu.classList.remove('open'));
     window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => applyTheme(currentTheme));
     applyTheme('blue');
-
-    function parseLRC(lrcText) {
-      const lines = lrcText.split('\n');
-      const cues = [];
-      const regex = /\[(\d{2}):(\d{2})\.(\d{2,3})\](.*)/;
-      for (const line of lines) {
-        const match = line.match(regex);
-        if (match) {
-          const mins = parseInt(match[1], 10);
-          const secs = parseInt(match[2], 10);
-          const ms = parseInt(match[3].padEnd(3, '0'), 10);
-          const time = mins * 60 + secs + ms / 1000;
-          const text = match[4].trim();
-          if (text) cues.push({ time, text });
-        }
-      }
-      cues.sort((a, b) => a.time - b.time);
-      for (let i = 0; i < cues.length; i++) {
-        cues[i].end = i + 1 < cues.length ? cues[i + 1].time : cues[i].time + 6;
-      }
-      return cues;
-    }
-
-    function toVTTTime(sec) {
-      const h = String(Math.floor(sec / 3600)).padStart(2, '0');
-      const m = String(Math.floor((sec % 3600) / 60)).padStart(2, '0');
-      const s = String(Math.floor(sec % 60)).padStart(2, '0');
-      const ms = String(Math.floor((sec % 1) * 1000)).padStart(3, '0');
-      return `${h}:${m}:${s}.${ms}`;
-    }
-
-    function attachCues(cues) {
-      parsedCues = cues;
-      mediaPlayer.querySelectorAll('track').forEach(t => t.remove());
-
-      if (!cues.length) {
-        subtitleBox.classList.remove('visible');
-        return;
-      }
-
-      if (subtitlesEnabled) subtitleBox.classList.add('visible');
-
-      let vtt = 'WEBVTT\n\n';
-      cues.forEach((c, idx) => {
-        vtt += `${idx + 1}\n${toVTTTime(c.time)} --> ${toVTTTime(c.end)}\n${c.text}\n\n`;
-      });
-
-      const vttBlob = new Blob([vtt], { type: 'text/vtt' });
-      const track = document.createElement('track');
-      track.kind = 'subtitles';
-      track.label = 'Lyrics';
-      track.srclang = 'en';
-      track.src = URL.createObjectURL(vttBlob);
-      track.default = true;
-      mediaPlayer.appendChild(track);
-
-      setTimeout(() => {
-        const t = mediaPlayer.textTracks.item(0);
-        if (t) t.mode = subtitlesEnabled ? 'showing' : 'hidden';
-      }, 100);
-    }
-    async function autoFindLyrics(rawTitle) {
-      const cleanQuery = rawTitle
-        .replace(/\(.*?\)|\[.*?\]/g, '')
-        .replace(/official|video|audio|lyrics|hd|4k|mv/gi, '')
-        .replace(/[_-]+/g, ' ')
-        .trim();
-
-      const cacheKey = 'lyrics_' + cleanQuery.toLowerCase();
-      const cached = localStorage.getItem(cacheKey);
-      if (cached) {
-        attachCues(JSON.parse(cached));
-        subtitleBox.textContent = '♪ Lyrics loaded (saved)';
-        return;
-      }
-
-      subtitleBox.classList.add('visible');
-      subtitleBox.textContent = `Searching lyrics for "${cleanQuery}"...`;
-
+    function decodeID3Text(bytes) {
+      if (!bytes || bytes.length < 2) return '';
+      const enc = bytes[0];
+      const data = bytes.slice(1);
       try {
-        const host = ['https://', 'lrclib', '.net'].join('');
-        const path = '/api/search?q=' + encodeURIComponent(cleanQuery);
-        const res = await fetch(host + path);
-        const data = await res.json();
-        const match = data.find(item => item.syncedLyrics) || data[0];
-
-        if (match && match.syncedLyrics) {
-          const cues = parseLRC(match.syncedLyrics);
-          localStorage.setItem(cacheKey, JSON.stringify(cues));
-          attachCues(cues);
-          subtitleBox.textContent = `♪ ${match.trackName} - ${match.artistName}`;
-        } else if (match && match.plainLyrics) {
-          const lines = match.plainLyrics.split('\n').filter(l => l.trim());
-          const step = (mediaPlayer.duration || 180) / Math.max(lines.length, 1);
-          const cues = lines.map((text, i) => ({ time: i * step, end: (i + 1) * step, text }));
-          localStorage.setItem(cacheKey, JSON.stringify(cues));
-          attachCues(cues);
-        } else {
-          parsedCues = [];
-          subtitleBox.textContent = 'No lyrics found. Tap "Find Lyrics" to edit name.';
-        }
-      } catch (err) {
-        parsedCues = [];
-        subtitleBox.textContent = 'Offline or unavailable. Load a file or retry online.';
-      }
+        if (enc === 1 || enc === 2) return new TextDecoder('utf-16').decode(data).replace(/\0/g, '').trim();
+        if (enc === 3) return new TextDecoder('utf-8').decode(data).replace(/\0/g, '').trim();
+        return new TextDecoder('iso-8859-1').decode(data).replace(/\0/g, '').trim();
+      } catch (e) { return ''; }
     }
 
-    let currentMediaURL = null;
+    async function readID3Tags(file) {
+      const meta = { title: '', artist: '', artwork: '' };
+      try {
+        const headerBuf = await file.slice(0, 10).arrayBuffer();
+        const h = new Uint8Array(headerBuf);
+        if (h[0] !== 0x49 || h[1] !== 0x44 || h[2] !== 0x33) return meta;
 
-    mediaInput.addEventListener('change', (e) => {
-      const file = e.target.files.item(0);
-      if (!file) return;
+        const ver = h[3];
+        const tagSize = ((h[6] & 0x7f) << 21) | ((h[7] & 0x7f) << 14) | ((h[8] & 0x7f) << 7) | (h[9] & 0x7f);
+        const maxRead = Math.min(tagSize + 10, 2500000);
+        const buf = await file.slice(0, maxRead).arrayBuffer();
+        const bytes = new Uint8Array(buf);
+        const view = new DataView(buf);
+        let offset = 10;
 
-      if (currentMediaURL) URL.revokeObjectURL(currentMediaURL);
-      currentMediaURL = URL.createObjectURL(file);
+        while (offset + 10 < bytes.length) {
+          const id = String.fromCharCode(bytes[offset], bytes[offset + 1], bytes[offset + 2], bytes[offset + 3]);
+          if (!/^[A-Z0-9]{4}$/.test(id)) break;
 
-      const fileName = file.name;
-      const cleanName = fileName.replace(/\.[^/.]+$/, "");
-      const isVideo = file.type.startsWith('video/') || fileName.toLowerCase().endsWith('.mp4');
+          const size = ver === 4
+            ? ((bytes[offset + 4] & 0x7f) << 21) | ((bytes[offset + 5] & 0x7f) << 14) | ((bytes[offset + 6] & 0x7f) << 7) | (bytes[offset + 7] & 0x7f)
+            : view.getUint32(offset + 4);
 
-      trackTitle.textContent = cleanName;
-      trackType.textContent = isVideo ? 'MP4 Video' : 'MP3 Audio';
+          if (size <= 0 || offset + 10 + size > bytes.length) break;
+          const frameData = bytes.slice(offset + 10, offset + 10 + size);
 
-      if (isVideo) {
-        videoContainer.classList.add('active');
-        audioArt.classList.add('hidden');
-        fullscreenBtn.style.display = 'inline-block';
-      } else {
-        videoContainer.classList.remove('active');
-        audioArt.classList.remove('hidden');
-        fullscreenBtn.style.display = 'none';
-      }
+          if (id === 'TIT2') meta.title = decodeID3Text(frameData);
+          if (id === 'TPE1') meta.artist = decodeID3Text(frameData);
+          if (id === 'APIC' && !meta.artwork) {
+            const enc = frameData[0];
+            let p = 1;
+            let mime = '';
+            while (p < frameData.length && frameData[p] !== 0) mime += String.fromCharCode(frameData[p++]);
+            p += 2;
+            if (enc === 1 || enc === 2) {
+              while (p + 1 < frameData.length && !(frameData[p] === 0 && frameData[p + 1] === 0)) p += 2;
+              p += 2;
+            } else {
+              while (p < frameData.length && frameData[p] !== 0) p++;
+              p += 1;
+            }
+            const imgBytes = frameData.slice(p);
+            if (imgBytes.length > 100) {
+              const blob = new Blob([imgBytes], { type: mime || 'image/jpeg' });
+              meta.artwork = await toDynamicIslandArt(URL.createObjectURL(blob));
+            }
+          }
+          offset += 10 + size;
+        }
+      } catch (e) {}
+      return meta;
+    }
 
-      mediaPlayer.src = currentMediaURL;
-      mediaPlayer.load();
-      mediaPlayer.play().then(() => {
-        playPauseBtn.textContent = '⏸';
-      }).catch(() => {
-        playPauseBtn.textContent = '▶';
+    function toDynamicIslandArt(srcUrl) {
+      return new Promise((resolve) => {
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          canvas.width = 512;
+          canvas.height = 512;
+          const ctx = canvas.getContext('2d');
+          ctx.fillStyle = '#111111';
+          ctx.fillRect(0, 0, 512, 512);
+          ctx.drawImage(img, 0, 0, 512, 512);
+          resolve(canvas.toDataURL('image/jpeg', 0.9));
+        };
+        img.onerror = () => resolve('');
+        img.src = srcUrl;
+      });
+    }
+
+    async function updateDynamicIsland(title, artist, artDataUrl) {
+      if (!('mediaSession' in navigator)) return;
+      const finalArt = artDataUrl || (await toDynamicIslandArt('icon.png')) || new URL('icon.png', location.href).href;
+
+      navigator.mediaSession.metadata = new MediaMetadata({
+        title: title || 'Offline Music',
+        artist: artist || 'Offline Music Player',
+        artwork: [{ src: finalArt, sizes: '512x512', type: 'image/jpeg' }]
       });
 
-      autoFindLyrics(cleanName);
-    });
-
-    searchLyricsBtn.addEventListener('click', () => {
-      const query = prompt('Enter song name and artist:', trackTitle.textContent === 'No file selected' ? '' : trackTitle.textContent);
-      if (query && query.trim()) {
-        autoFindLyrics(query.trim());
-      }
-    });
-
-    subInput.addEventListener('change', async (e) => {
-      const file = e.target.files.item(0);
-      if (!file) return;
-
-      let text = await file.text();
-      if (file.name.toLowerCase().endsWith('.lrc')) {
-        attachCues(parseLRC(text));
-        return;
-      }
-
-      if (file.name.toLowerCase().endsWith('.srt')) {
-        text = 'WEBVTT\n\n' + text.replace(/(\d{2}:\d{2}:\d{2}),(\d{3})/g, '$1.$2');
-      }
-
-      parsedCues = [];
-      subtitleBox.classList.remove('visible');
-      mediaPlayer.querySelectorAll('track').forEach(t => t.remove());
-
-      const vttBlob = new Blob([text], { type: 'text/vtt' });
-      const track = document.createElement('track');
-      track.kind = 'subtitles';
-      track.label = 'Subtitles';
-      track.srclang = 'en';
-      track.src = URL.createObjectURL(vttBlob);
-      track.default = true;
-      mediaPlayer.appendChild(track);
-
-      setTimeout(() => {
-        const t = mediaPlayer.textTracks.item(0);
-        if (t) t.mode = subtitlesEnabled ? 'showing' : 'hidden';
-      }, 100);
-    });
-
-    toggleSubBtn.addEventListener('click', () => {
-      subtitlesEnabled = !subtitlesEnabled;
-      toggleSubBtn.textContent = subtitlesEnabled ? '💬 CC: ON' : '💬 CC: OFF';
-      toggleSubBtn.classList.toggle('active', subtitlesEnabled);
-
-      const t = mediaPlayer.textTracks.item(0);
-      if (t) t.mode = subtitlesEnabled ? 'showing' : 'hidden';
-
-      if (subtitlesEnabled && parsedCues.length > 0) {
-        subtitleBox.classList.add('visible');
-      } else {
-        subtitleBox.classList.remove('visible');
-      }
-    });
-
-    loopBtn.addEventListener('click', () => {
-      mediaPlayer.loop = !mediaPlayer.loop;
-      loopBtn.classList.toggle('active', mediaPlayer.loop);
-    });
-
-    fullscreenBtn.addEventListener('click', () => {
-      if (mediaPlayer.webkitEnterFullscreen) {
-        mediaPlayer.webkitEnterFullscreen();
-      } else if (mediaPlayer.requestFullscreen) {
-        mediaPlayer.requestFullscreen();
-      }
-    });
-
-    function formatTime(sec) {
-      if (isNaN(sec) || !isFinite(sec)) return '0:00';
-      const mins = Math.floor(sec / 60);
-      const secs = Math.floor(sec % 60);
-      return `${mins}:${secs < 10 ? '0' : ''}${secs}`;
+      navigator.mediaSession.setActionHandler('play', () => { mediaPlayer.play(); playPauseBtn.textContent = '⏸'; });
+      navigator.mediaSession.setActionHandler('pause', () => { mediaPlayer.pause(); playPauseBtn.textContent = '▶'; });
+      navigator.mediaSession.setActionHandler('seekbackward', () => { mediaPlayer.currentTime = Math.max(0, mediaPlayer.currentTime - 10); });
+      navigator.mediaSession.setActionHandler('seekforward', () => { mediaPlayer.currentTime = Math.min(mediaPlayer.duration || 0, mediaPlayer.currentTime + 10); });
+      navigator.mediaSession.setActionHandler('seekto', (d) => { if (d.seekTime != null) mediaPlayer.currentTime = d.seekTime; });
     }
-
-    mediaPlayer.addEventListener('loadedmetadata', () => {
-      seekSlider.max = mediaPlayer.duration;
-      durationEl.textContent = formatTime(mediaPlayer.duration);
-    });
-
-    mediaPlayer.addEventListener('timeupdate', () => {
-      const now = mediaPlayer.currentTime;
-      if (!seekSlider.dragging) seekSlider.value = now;
-      currentTimeEl.textContent = formatTime(now);
-
-      if (subtitlesEnabled && parsedCues.length > 0) {
-        const active = parsedCues.find(c => now >= c.time && now < c.end);
-        subtitleBox.textContent = active ? active.text : '♪ ...';
-      }
-    });
-
-    mediaPlayer.addEventListener('ended', () => {
-      if (!mediaPlayer.loop) playPauseBtn.textContent = '▶';
-    });
-
-    seekSlider.addEventListener('input', () => {
-      seekSlider.dragging = true;
-      currentTimeEl.textContent = formatTime(seekSlider.value);
-    });
-
-    seekSlider.addEventListener('change', () => {
-      mediaPlayer.currentTime = seekSlider.value;
-      seekSlider.dragging = false;
-    });
-
-    playPauseBtn.addEventListener('click', () => {
-      if (!mediaPlayer.src) return;
-      if (mediaPlayer.paused) {
-        mediaPlayer.play();
-        playPauseBtn.textContent = '⏸';
-      } else {
-        mediaPlayer.pause();
-        playPauseBtn.textContent = '▶';
-      }
-    });
-
-    back10Btn.addEventListener('click', () => {
-      if (!mediaPlayer.src) return;
-      mediaPlayer.currentTime = Math.max(0, mediaPlayer.currentTime - 10);
-    });
-
-    fwd10Btn.addEventListener('click', () => {
-      if (!mediaPlayer.src) return;
-      mediaPlayer.currentTime = Math.min(mediaPlayer.duration || 0, mediaPlayer.currentTime + 10);
-    });
-
-    if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('./sw.js');
-    }
-  </script>
-</body>
-</html>
